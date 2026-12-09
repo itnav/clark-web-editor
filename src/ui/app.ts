@@ -1,4 +1,9 @@
-import { cursorCharLeft, cursorCharRight } from '@codemirror/commands';
+import {
+  cursorCharLeft,
+  cursorCharRight,
+  redo,
+  undo,
+} from '@codemirror/commands';
 import {
   dirname,
   extname,
@@ -13,19 +18,24 @@ import {
   createFile,
   createFolder,
   exists,
+  folderLabel,
   listTree,
+  move,
+  moveProblem,
   ProjectError,
   remove,
   rename,
   validateName,
   writeFile,
   type Project,
+  type Relocation,
 } from '../core/project.ts';
 import { ProjectStorage } from '../core/storage.ts';
 import { loadTheme, otherTheme, saveTheme, type Theme } from '../core/theme.ts';
 import { exportZip, importZip, zipFileName } from '../core/zip.ts';
-import { askName, confirmAction } from './dialog.ts';
+import { askName, choose, confirmAction } from './dialog.ts';
 import { CodeEditor } from './editor.ts';
+import { TreeDrag } from './tree-drag.ts';
 
 /**
  * 狭い画面のタブ。
@@ -53,7 +63,6 @@ const MAX_CONSOLE_ENTRIES = 300;
  * 記号バーのボタン（表示, 入れる文字）。
  */
 const SYMBOLS: [label: string, text: string][] = [
-  ['Tab', '\t'],
   ['<', '<'],
   ['>', '>'],
   ['/', '/'],
@@ -202,7 +211,7 @@ export class App {
     button.title = label;
     document
       .querySelector('meta[name="theme-color"]')
-      ?.setAttribute('content', toLight ? '#010409' : '#1f5fa8');
+      ?.setAttribute('content', toLight ? '#010409' : '#ffffff');
   }
 
   private toggleTheme(): void {
@@ -229,6 +238,12 @@ export class App {
     onTap(element('new-folder'), () => this.newFolder());
     onTap(element('upload'), () => this.dom.uploadInput.click());
     onTap(element('rename'), () => this.renameSelected());
+    onTap(element('move'), () => this.moveSelected());
+    onTap(element('help'), () => this.openHelp());
+    new TreeDrag(this.dom.tree, {
+      check: (path, folder) => moveProblem(this.project, path, folder),
+      drop: (path, folder) => this.moveEntry(path, folder),
+    });
     onTap(element('delete'), () => this.deleteSelected());
     onTap(element('export-zip'), () => this.exportZip());
     onTap(element('import-zip'), () => this.dom.zipInput.click());
@@ -280,6 +295,17 @@ export class App {
       button.addEventListener('click', action);
       bar.append(button);
     };
+    add('↶', '元に戻す', () => {
+      undo(this.editor.view);
+      this.editor.view.focus();
+    });
+    add('↷', 'やり直し', () => {
+      redo(this.editor.view);
+      this.editor.view.focus();
+    });
+    add('Tab', 'Tab（Emmet の省略記法を展開、できなければ字下げ）', () =>
+      this.editor.tab(),
+    );
     add('←', 'カーソルを左へ', () => {
       cursorCharLeft(this.editor.view);
       this.editor.view.focus();
@@ -344,6 +370,7 @@ export class App {
     this.dom.targetFolder.textContent = `作る場所：${target === '' ? 'いちばん上のフォルダ' : `${target}/`}`;
     const hasSelection = this.selectedPath !== '';
     element<HTMLButtonElement>('rename').disabled = !hasSelection;
+    element<HTMLButtonElement>('move').disabled = !hasSelection;
     element<HTMLButtonElement>('delete').disabled = !hasSelection;
   }
 
@@ -460,9 +487,17 @@ export class App {
       return;
     }
     const result = this.run(() => rename(this.project, path, name));
-    if (!result) {
-      return;
+    if (result) {
+      this.followRelocation(result);
     }
+  }
+
+  /**
+   * 名前変更・移動のあと、開いているファイル・プレビュー・選択を新しいパスに合わせ、保存する。
+   *
+   * @param result - 付け替えの結果
+   */
+  private followRelocation(result: Relocation): void {
     this.editor.renamePaths(result.moved);
     this.selectedPath = result.newPath;
     if (this.openPath && result.moved.has(this.openPath)) {
@@ -474,6 +509,73 @@ export class App {
     }
     this.changed();
     this.renderTree();
+  }
+
+  /**
+   * ファイルかフォルダを別のフォルダへ移す（ドラッグ＆ドロップと「移動…」の共通）。 中に書かれたパスは書き換えない。
+   *
+   * @param path   - 移すもの
+   * @param folder - 移動先のフォルダ（ルートは `''`）
+   */
+  private moveEntry(path: string, folder: string): void {
+    const problem = moveProblem(this.project, path, folder);
+    if (problem) {
+      void confirmAction({
+        message: problem,
+        ok: 'OK',
+        title: '移動できません',
+      });
+      return;
+    }
+    const result = this.run(() => move(this.project, path, folder));
+    if (result && result.newPath !== path) {
+      this.followRelocation(result);
+    }
+  }
+
+  private async moveSelected(): Promise<void> {
+    const path = this.selectedPath;
+    if (path === '' || !exists(this.project, path)) {
+      return;
+    }
+    const folders = [
+      '',
+      ...[...this.project.folders].toSorted((a, b) =>
+        a.localeCompare(b, 'ja', { numeric: true }),
+      ),
+    ];
+    const current = dirname(path);
+    const choices = folders.map((candidate) => ({
+      disabled:
+        candidate === current
+          ? '今ここにあります'
+          : (moveProblem(this.project, path, candidate) ?? undefined),
+      label: candidate === '' ? 'いちばん上のフォルダ' : `${candidate}/`,
+      value: candidate,
+    }));
+    if (folders.length === 1 && current === '') {
+      void confirmAction({
+        message:
+          '移せるフォルダがありません。先に「＋ フォルダ」でフォルダを作ってください。',
+        ok: 'OK',
+        title: '移動',
+      });
+      return;
+    }
+    const folder = await choose({
+      choices,
+      message: `「${path}」をどのフォルダへ移しますか？ 中に書いたパス（./css/style.css など）は変わらないので、移したあとで自分で直してください。`,
+      ok: '移動する',
+      title: '移動',
+    });
+    if (folder !== null) {
+      this.moveEntry(path, folder);
+    }
+  }
+
+  private openHelp(): void {
+    const dialog = element<HTMLDialogElement>('help-dialog');
+    dialog.showModal();
   }
 
   private async deleteSelected(): Promise<void> {

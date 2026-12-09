@@ -20,9 +20,12 @@
   --color-selected: #1c3352;
   --color-header-bg: #010409;
   --color-header-text: #e6edf3;
-  --color-header-accent: #3fb950;
   --color-header-button-border: #3d444d;
   --color-header-button-active: rgb(255 255 255 / 10%);
+  /* イトナブの緑（選んでいるファイル・落とし先）。どちらのテーマでも周りとの差 3:1 以上 */
+  --color-accent: #3e9f78;
+  --color-drop-bg: #173b2e;
+  --color-drop-invalid-bg: #3c1618;
   --color-warn-bg: #2d2208;
   --color-warn-text: #e3b341;
   --color-error-bg: #3c1618;
@@ -88,11 +91,13 @@
   --color-bg: #f6f8fa;
   --color-bg-raised: #fff;
   --color-selected: #dbeafe;
-  --color-header-bg: #1f5fa8;
-  --color-header-text: #fff;
-  --color-header-accent: #b6e3ff;
-  --color-header-button-border: rgb(255 255 255 / 60%);
-  --color-header-button-active: rgb(255 255 255 / 15%);
+  --color-header-bg: #fff;
+  --color-header-text: #1f2328;
+  --color-header-button-border: #d0d7de;
+  --color-header-button-active: #f3f4f6;
+  --color-accent: #2e7d5b;
+  --color-drop-bg: #e3f4ec;
+  --color-drop-invalid-bg: #fdecea;
   --color-warn-bg: #fff8e1;
   --color-warn-text: #7a4d00;
   --color-error-bg: #fdecea;
@@ -218,18 +223,33 @@ button {
   color: var(--color-header-text);
 }
 
-.app-title {
-  margin: 0 4px;
-  font-family: var(--font-code);
-  font-size: 18px;
-  letter-spacing: -0.02em;
-  white-space: nowrap;
+.brand {
+  display: flex;
+  flex: none;
+  align-items: center;
+  min-height: var(--tap);
+  padding: 0 6px;
+  border-radius: 6px;
+  color: var(--color-header-text);
 }
 
-.app-title::before {
-  margin-right: 6px;
-  color: var(--color-header-accent);
-  content: '</>';
+.brand:active {
+  background: var(--color-header-button-active);
+}
+
+.brand-logo {
+  display: block;
+  width: 62px;
+  height: auto;
+}
+
+.app-title {
+  margin: 0 4px 0 2px;
+  padding-left: 10px;
+  border-left: 1px solid var(--color-header-button-border);
+  font-size: 17px;
+  font-weight: 600;
+  white-space: nowrap;
 }
 
 .save-status {
@@ -262,6 +282,13 @@ button {
 
 .header-actions .button:active {
   background: var(--color-header-button-active);
+}
+
+.header-actions .help-button {
+  min-width: var(--tap);
+  padding: 0;
+  font-size: 20px;
+  font-weight: 700;
 }
 
 .header-actions .theme-toggle {
@@ -370,6 +397,17 @@ button {
   }
 }
 
+@media (width <= 820px) {
+  .brand-logo {
+    width: 52px;
+  }
+
+  .app-title {
+    padding-left: 8px;
+    font-size: 15px;
+  }
+}
+
 @media (width <= 760px) {
   .header-actions .button {
     padding: 0 10px;
@@ -434,6 +472,86 @@ button {
 
 .tree-item[aria-selected='true'] {
   background: var(--color-selected);
+  box-shadow: inset 4px 0 0 var(--color-accent);
+}
+
+/* 長押しでつかめるように、iOS の長押しメニュー・文字選択を出さない */
+.tree-item {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+}
+
+.tree-item.is-dragging {
+  opacity: 0.45;
+}
+
+.tree-item.is-drop-target {
+  background: var(--color-drop-bg);
+  box-shadow: inset 0 0 0 2px var(--color-accent);
+}
+
+.tree-item.is-drop-invalid {
+  background: var(--color-drop-invalid-bg);
+  box-shadow: inset 0 0 0 2px var(--color-danger);
+}
+
+body.is-dragging-file,
+body.is-dragging-file * {
+  cursor: grabbing !important;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.tree-hint {
+  flex: none;
+  margin: 0;
+  padding: 4px 10px 6px;
+  color: var(--color-muted);
+  font-size: 12px;
+}
+
+.drag-ghost {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 1000;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-width: 260px;
+  padding: 6px 10px;
+  border: 2px solid var(--color-border);
+  border-radius: 8px;
+  background: var(--color-bg-raised);
+  box-shadow: 0 6px 20px rgb(0 0 0 / 35%);
+  color: var(--color-text);
+  pointer-events: none;
+}
+
+.drag-ghost[data-state='ok'] {
+  border-color: var(--color-accent);
+}
+
+.drag-ghost[data-state='invalid'] {
+  border-color: var(--color-danger);
+}
+
+.drag-ghost-name {
+  overflow: hidden;
+  font-family: var(--font-code);
+  font-size: 15px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.drag-ghost-note {
+  color: var(--color-muted);
+  font-size: 12px;
+}
+
+.drag-ghost[data-state='invalid'] .drag-ghost-note {
+  color: var(--color-danger);
 }
 
 .tree-item.is-open .tree-name {
@@ -684,4 +802,140 @@ button {
   display: flex;
   gap: 8px;
   justify-content: flex-end;
+}
+
+.dialog-choices {
+  display: flex;
+  flex-direction: column;
+  max-height: 50vh;
+  overflow-y: auto;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+}
+
+.dialog-choices[hidden] {
+  display: none;
+}
+
+.dialog-choice {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  align-items: center;
+  min-height: var(--tap);
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--color-border);
+  cursor: pointer;
+}
+
+.dialog-choice:last-child {
+  border-bottom: 0;
+}
+
+.dialog-choice:has(input:checked) {
+  background: var(--color-drop-bg);
+  box-shadow: inset 4px 0 0 var(--color-accent);
+}
+
+.dialog-choice:has(input:disabled) {
+  color: var(--color-muted);
+  cursor: default;
+}
+
+.dialog-choice input {
+  width: 22px;
+  height: 22px;
+  margin: 0;
+  accent-color: var(--color-accent);
+}
+
+.dialog-choice-label {
+  font-family: var(--font-code);
+  font-size: 16px;
+}
+
+.dialog-choice-note {
+  flex-basis: 100%;
+  padding-left: 32px;
+  font-size: 13px;
+}
+
+/* ------------------------------------------------------------------ ヘルプ */
+
+.dialog-help:focus {
+  outline: none;
+}
+
+.dialog-help {
+  width: min(94vw, 640px);
+  max-height: 90dvh;
+}
+
+.dialog-help .dialog-form {
+  max-height: calc(90dvh - 2px);
+}
+
+.help-body {
+  overflow-y: auto;
+  font-size: 15px;
+  line-height: 1.6;
+}
+
+.help-body h3 {
+  margin: 14px 0 4px;
+  font-size: 16px;
+}
+
+.help-body h3:first-child {
+  margin-top: 0;
+}
+
+.help-body p {
+  margin: 0 0 6px;
+}
+
+.help-body code,
+.help-body kbd {
+  padding: 0 4px;
+  border: 1px solid var(--color-border);
+  border-radius: 4px;
+  background: var(--color-bg);
+  font-family: var(--font-code);
+  font-size: 0.9em;
+}
+
+.help-keys {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 6px 12px;
+  margin: 0 0 8px;
+}
+
+.help-keys dt {
+  white-space: nowrap;
+}
+
+.help-keys dd {
+  margin: 0;
+}
+
+.help-footer {
+  padding-top: 10px;
+  border-top: 1px solid var(--color-border);
+  color: var(--color-muted);
+  font-size: 13px;
+}
+
+.help-footer p {
+  margin: 0;
+}
+
+.help-footer a {
+  color: var(--color-primary);
+}
+
+@media (width <= 560px) {
+  .help-keys {
+    grid-template-columns: 1fr;
+  }
 }

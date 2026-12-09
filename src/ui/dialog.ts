@@ -7,6 +7,7 @@
  */
 interface DialogParts {
   cancel: HTMLButtonElement;
+  choices: HTMLDivElement;
   dialog: HTMLDialogElement;
   error: HTMLParagraphElement;
   input: HTMLInputElement;
@@ -34,6 +35,7 @@ function getParts(): DialogParts {
       <h2 class="dialog-title"></h2>
       <p class="dialog-message"></p>
       <input class="dialog-input" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" />
+      <div class="dialog-choices" role="radiogroup"></div>
       <p class="dialog-error" role="alert"></p>
       <div class="dialog-buttons">
         <button type="button" class="button dialog-cancel">やめる</button>
@@ -50,6 +52,7 @@ function getParts(): DialogParts {
   };
   parts = {
     cancel: query('.dialog-cancel'),
+    choices: query('.dialog-choices'),
     dialog,
     error: query('.dialog-error'),
     input: query('.dialog-input'),
@@ -61,9 +64,22 @@ function getParts(): DialogParts {
 }
 
 /**
+ * 選択肢。
+ */
+export interface Choice {
+  /**
+   * 選べない理由（選べるなら undefined）
+   */
+  disabled?: string;
+  label: string;
+  value: string;
+}
+
+/**
  * ダイアログの表示内容。
  */
 interface OpenOptions {
+  choices?: Choice[];
   danger?: boolean;
   input?: { validate: (value: string) => string | null; value: string };
   message: string;
@@ -77,7 +93,8 @@ interface OpenOptions {
  * @param options - 表示内容
  */
 function openDialog(options: OpenOptions): Promise<string | null> {
-  const { cancel, dialog, error, input, message, ok, title } = getParts();
+  const { cancel, choices, dialog, error, input, message, ok, title } =
+    getParts();
   title.textContent = options.title;
   message.textContent = options.message;
   ok.textContent = options.ok;
@@ -86,6 +103,31 @@ function openDialog(options: OpenOptions): Promise<string | null> {
   error.textContent = '';
   input.hidden = !options.input;
   input.value = options.input?.value ?? '';
+  choices.hidden = !options.choices;
+  choices.replaceChildren(
+    ...(options.choices ?? []).map((choice) => {
+      const label = document.createElement('label');
+      label.className = 'dialog-choice';
+      const radio = document.createElement('input');
+      radio.type = 'radio';
+      radio.name = 'dialog-choice';
+      radio.value = choice.value;
+      radio.disabled = choice.disabled !== undefined;
+      const text = document.createElement('span');
+      text.className = 'dialog-choice-label';
+      text.textContent = choice.label;
+      label.append(radio, text);
+      if (choice.disabled) {
+        const note = document.createElement('span');
+        note.className = 'dialog-choice-note';
+        note.textContent = choice.disabled;
+        label.append(note);
+      }
+      return label;
+    }),
+  );
+  const selectedChoice = (): string | null =>
+    choices.querySelector<HTMLInputElement>('input:checked')?.value ?? null;
 
   return new Promise((resolve) => {
     const finish = (value: string | null): void => {
@@ -104,6 +146,15 @@ function openDialog(options: OpenOptions): Promise<string | null> {
           input.focus();
           return;
         }
+      }
+      if (options.choices) {
+        const value = selectedChoice();
+        if (value === null) {
+          error.textContent = '移動先を選んでください。';
+          return;
+        }
+        finish(value);
+        return;
       }
       finish(input.value);
     };
@@ -171,4 +222,24 @@ export async function confirmAction(options: {
   title: string;
 }): Promise<boolean> {
   return (await openDialog(options)) !== null;
+}
+
+/**
+ * 選択肢から1つ選んでもらう。
+ *
+ * @param   options         - 表示内容
+ * @param   options.title   - 見出し
+ * @param   options.message - 説明
+ * @param   options.ok      - OK ボタンの文字
+ * @param   options.choices - 選択肢
+ *
+ * @returns                 選んだ値。やめたら null
+ */
+export function choose(options: {
+  choices: Choice[];
+  message: string;
+  ok: string;
+  title: string;
+}): Promise<string | null> {
+  return openDialog(options);
 }

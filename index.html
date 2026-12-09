@@ -11,7 +11,11 @@
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="Webエディター" />
     <meta name="referrer" content="no-referrer" />
-    <title>Web エディター</title>
+    <title>Web エディター｜イトナブ</title>
+    <meta
+      name="description"
+      content="株式会社イトナブが開発した、授業用のブラウザーエディター（HTML・CSS・JavaScript）"
+    />
     <script>
       // 白（ライト）を選んでいた人に、黒い画面が一瞬出ないようにする（キーは src/core/theme.ts と同じ）
       try {
@@ -28,6 +32,45 @@
   </head>
   <body data-tab="editor">
     <header class="app-header">
+      <!-- 株式会社イトナブのロゴ（itnav.co.jp のヘッダーのもの。形と色は変えない）。新しいタブで開くので、作業は消えない -->
+      <a
+        class="brand"
+        href="https://itnav.co.jp/"
+        target="_blank"
+        rel="noopener noreferrer"
+        aria-label="株式会社イトナブのサイト（新しいタブで開く）"
+        title="株式会社イトナブのサイト（新しいタブで開く）"
+      >
+        <svg
+          class="brand-logo"
+          viewBox="0 0 80 26"
+          xmlns="http://www.w3.org/2000/svg"
+          height="26"
+          width="80"
+          aria-hidden="true"
+          focusable="false"
+        >
+          <path d="M32.2 15.6h6.4v3.7h-6.4z" fill="#3e9f78" />
+          <path
+            d="M25.522 0v26h4.181v-8.925l2.497 2.192 1.722-3.7-4.214-3.714V0Z"
+            fill="currentColor"
+          />
+          <path
+            d="M48.85 0v8.14l-7.45.04v3.63h7.45v7.97l-4.096 3.63L47.715 26l5.335-4.69v-9.5h7V8.14h-7V0Z"
+            fill="currentColor"
+          />
+          <path
+            d="M72.61 0H61.265v3.694h8.593v16.082l-4.094 3.613L68.724 26l5.316-4.689V0Z"
+            fill="currentColor"
+          />
+          <path d="M75 15.304h2v4h-2z" fill="#3e9f78" />
+          <path d="M78 15.304h2v4h-2z" fill="#3e9f78" />
+          <path
+            d="M17.29 0 3.845 11.855H0v3.692h5.577l3.995-3.521V26h4.183V8.337l6.495-5.729Z"
+            fill="currentColor"
+          />
+        </svg>
+      </a>
       <h1 class="app-title">Web エディター</h1>
       <span class="save-status" id="save-status" aria-live="polite"></span>
       <div class="header-actions">
@@ -47,6 +90,15 @@
           ZIP 読み込み
         </button>
         <button type="button" class="button" id="reset">最初から</button>
+        <button
+          type="button"
+          class="button help-button"
+          id="help"
+          aria-label="使い方（ヘルプ）"
+          title="使い方（ヘルプ）"
+        >
+          ?
+        </button>
       </div>
     </header>
 
@@ -80,8 +132,12 @@
         </div>
         <p class="target-folder" id="target-folder"></p>
         <ul class="tree" id="tree" role="tree"></ul>
+        <p class="tree-hint">
+          長押し（マウスは押したまま）でつかんで、フォルダへ動かすと移動できます
+        </p>
         <div class="selected-actions">
           <button type="button" class="button" id="rename">名前を変える</button>
+          <button type="button" class="button" id="move">移動…</button>
           <button
             type="button"
             class="button button-danger-outline"
@@ -143,6 +199,43 @@
         </section>
       </section>
     </main>
+
+    <!-- prettier-ignore -->
+    <dialog class="dialog-help" id="help-dialog" aria-labelledby="help-title">
+      <form method="dialog" class="dialog-form">
+        <h2 class="dialog-title" id="help-title">使い方</h2>
+        <div class="help-body">
+          <h3>保存</h3>
+          <p>書いたものは、この端末のブラウザーに自動で保存されます。<strong>授業の終わりに「ZIP 書き出し」で保存</strong>してください（Safari は、しばらく使わないサイトのデータを消すことがあります）。</p>
+          <h3>ファイルの移動</h3>
+          <p>ファイル一覧で、ファイルやフォルダを<strong>長押し</strong>して（マウスなら押したまま）動かし、移したいフォルダの上で離します。選んで「移動…」を押しても移せます。中に書いたパス（<code>./css/style.css</code> など）は変わらないので、移したあとで自分で直します。</p>
+          <h3>便利なキー操作</h3>
+          <dl class="help-keys">
+            <dt><kbd>Tab</kbd></dt>
+            <dd>省略記法（Emmet）を広げる：<code>div</code> → <code>&lt;div&gt;&lt;/div&gt;</code>、<code>!</code> → HTML のひな形、<code>ul&gt;li*3</code>、CSS の <code>m10</code> → <code>margin: 10px;</code>。広げられないときは字下げ（記号バーの Tab も同じ）</dd>
+            <dt><kbd>Shift</kbd> + <kbd>Tab</kbd></dt>
+            <dd>字下げを戻す</dd>
+            <dt><kbd>Ctrl</kbd>／<kbd>⌘</kbd> + <kbd>/</kbd></dt>
+            <dd>コメントにする・戻す</dd>
+            <dt><kbd>Ctrl</kbd>／<kbd>⌘</kbd> + <kbd>F</kbd></dt>
+            <dd>検索と置換</dd>
+            <dt><kbd>Alt</kbd>／<kbd>Option</kbd> + <kbd>↑</kbd><kbd>↓</kbd></dt>
+            <dd>行を上下に動かす</dd>
+            <dt><kbd>Ctrl</kbd>／<kbd>⌘</kbd> + <kbd>Z</kbd></dt>
+            <dd>元に戻す（記号バーの ↶。やり直しは ↷）</dd>
+          </dl>
+          <p>入力の候補が出たら、<kbd>↑</kbd><kbd>↓</kbd> で選んで <kbd>Enter</kbd> か <kbd>Tab</kbd>。<code>&lt;p&gt;</code> と打つと <code>&lt;/p&gt;</code> が入り、かっこや引用符も閉じるほうが自動で入ります。</p>
+          <h3>外部のサイトからの読み込み</h3>
+          <p>プレビューでは、外部のサイトの画像・CSS・JavaScript などは読み込めません。画像は「画像などを追加」でファイルとして入れてください。</p>
+        </div>
+        <footer class="help-footer">
+          <p>© 2026 ITNAV（<a href="https://itnav.co.jp/" target="_blank" rel="noopener noreferrer">株式会社イトナブ</a>）・<a href="https://github.com/itnav/clark-web-editor" target="_blank" rel="noopener noreferrer">ソースコード（GitHub）</a>・MIT ライセンス</p>
+        </footer>
+        <div class="dialog-buttons">
+          <button type="submit" class="button button-primary">閉じる</button>
+        </div>
+      </form>
+    </dialog>
 
     <input type="file" id="zip-input" accept=".zip,application/zip" hidden />
     <input type="file" id="upload-input" multiple hidden />

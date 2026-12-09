@@ -1,7 +1,7 @@
 {
-  "name": "Web エディター",
+  "name": "Web エディター｜イトナブ",
   "short_name": "Webエディター",
-  "description": "HTML・CSS・JavaScript をブラウザーの中で書いて、すぐ確かめられるエディター",
+  "description": "株式会社イトナブが開発した、授業用のブラウザーエディター。HTML・CSS・JavaScript をブラウザーの中で書いて、すぐ確かめられる",
   "lang": "ja",
   "start_url": "./",
   "scope": "./",
