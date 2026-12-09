@@ -15,7 +15,7 @@ import { html } from '@codemirror/lang-html';
 import { javascript } from '@codemirror/lang-javascript';
 import {
   bracketMatching,
-  defaultHighlightStyle,
+  HighlightStyle,
   indentOnInput,
   indentUnit,
   syntaxHighlighting,
@@ -29,7 +29,131 @@ import {
   keymap,
   lineNumbers,
 } from '@codemirror/view';
+import { tags as t } from '@lezer/highlight';
 import { extname } from '../core/path.ts';
+
+/**
+ * エディターの見た目。色は style.css の CSS 変数（--cm-*）で決めるので、テーマを切り替えても作り直さなくてよい。
+ */
+const editorTheme = EditorView.theme({
+  '&': {
+    backgroundColor: 'var(--cm-bg)',
+    color: 'var(--cm-text)',
+  },
+  '.cm-content': {
+    caretColor: 'var(--cm-cursor)',
+  },
+  '.cm-cursor, .cm-dropCursor': {
+    borderLeftColor: 'var(--cm-cursor)',
+    borderLeftWidth: '2px',
+  },
+  '&.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground, .cm-selectionBackground, ::selection':
+    {
+      backgroundColor: 'var(--cm-selection)',
+    },
+  '.cm-activeLine': {
+    backgroundColor: 'var(--cm-active-line)',
+  },
+  '.cm-gutters': {
+    backgroundColor: 'var(--cm-gutter-bg)',
+    borderRight: '1px solid var(--color-border)',
+    color: 'var(--cm-gutter-text)',
+  },
+  '.cm-activeLineGutter': {
+    backgroundColor: 'var(--cm-active-line)',
+    color: 'var(--cm-text)',
+  },
+  '&.cm-focused .cm-matchingBracket': {
+    backgroundColor: 'var(--cm-bracket)',
+    outline: '1px solid var(--cm-bracket-outline)',
+  },
+  '&.cm-focused .cm-nonmatchingBracket': {
+    backgroundColor: 'transparent',
+    outline: '1px solid var(--syn-invalid)',
+  },
+  '.cm-tooltip': {
+    backgroundColor: 'var(--color-bg-raised)',
+    border: '1px solid var(--color-border)',
+    color: 'var(--color-text)',
+  },
+  '.cm-tooltip-autocomplete > ul > li[aria-selected]': {
+    backgroundColor: 'var(--color-primary-button)',
+    color: '#fff',
+  },
+});
+
+/**
+ * 色分け。どちらのテーマでも背景との差（コントラスト）が 4.5:1 以上になる色を style.css に置いている。
+ */
+const highlightStyle = HighlightStyle.define([
+  {
+    tag: [
+      t.keyword,
+      t.controlKeyword,
+      t.definitionKeyword,
+      t.moduleKeyword,
+      t.operatorKeyword,
+      t.modifier,
+      t.self,
+    ],
+    color: 'var(--syn-keyword)',
+  },
+  { tag: [t.tagName], color: 'var(--syn-tag)' },
+  { tag: [t.attributeName], color: 'var(--syn-attribute)' },
+  {
+    tag: [t.string, t.special(t.string), t.attributeValue, t.regexp, t.url],
+    color: 'var(--syn-string)',
+  },
+  {
+    tag: [t.number, t.bool, t.null, t.atom, t.unit, t.color],
+    color: 'var(--syn-number)',
+  },
+  {
+    tag: [t.comment, t.lineComment, t.blockComment, t.docComment],
+    color: 'var(--syn-comment)',
+    fontStyle: 'italic',
+  },
+  {
+    tag: [t.propertyName, t.definition(t.propertyName)],
+    color: 'var(--syn-property)',
+  },
+  {
+    tag: [
+      t.function(t.variableName),
+      t.function(t.propertyName),
+      t.function(t.definition(t.variableName)),
+    ],
+    color: 'var(--syn-function)',
+  },
+  {
+    tag: [
+      t.className,
+      t.typeName,
+      t.namespace,
+      t.labelName,
+      t.constant(t.name),
+    ],
+    color: 'var(--syn-type)',
+  },
+  {
+    tag: [t.definition(t.variableName), t.special(t.variableName)],
+    color: 'var(--syn-variable)',
+  },
+  {
+    tag: [t.operator, t.punctuation, t.bracket, t.angleBracket, t.separator],
+    color: 'var(--syn-punctuation)',
+  },
+  {
+    tag: [t.meta, t.documentMeta, t.processingInstruction],
+    color: 'var(--syn-meta)',
+  },
+  { tag: t.invalid, color: 'var(--syn-invalid)' },
+  { tag: t.heading, fontWeight: 'bold' },
+  { tag: t.emphasis, fontStyle: 'italic' },
+  { tag: t.strong, fontWeight: 'bold' },
+  { tag: t.link, textDecoration: 'underline' },
+  { tag: t.strikethrough, textDecoration: 'line-through' },
+]);
 
 /**
  * CodeMirror 6 のエディター。ファイルごとに状態（取り消し履歴など）を持ち、切り替えて使う。
@@ -194,7 +318,8 @@ function extensionsFor(path: string): Extension[] {
     indentOnInput(),
     indentUnit.of('  '),
     EditorState.tabSize.of(2),
-    syntaxHighlighting(defaultHighlightStyle, { fallback: true }),
+    editorTheme,
+    syntaxHighlighting(highlightStyle),
     bracketMatching(),
     closeBrackets(),
     autocompletion({ icons: false }),

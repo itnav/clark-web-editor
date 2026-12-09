@@ -5,13 +5,60 @@
  */
 
 :root {
-  --color-primary: #1f5fa8;
-  --color-primary-dark: #174a84;
-  --color-danger: #c62828;
-  --color-border: #d0d7de;
-  --color-muted: #57606a;
-  --color-bg: #f6f8fa;
-  --color-selected: #dbeafe;
+  /* 黒（ダーク）が最初の見た目。html[data-theme='light'] で白（ライト）にする */
+  --color-primary: #58a6ff;
+  --color-primary-button: #1f6feb;
+  --color-primary-dark: #1158c7;
+  --color-danger: #ff7b72;
+  --color-danger-button: #b62324;
+  --color-border: #30363d;
+  --color-muted: #9198a1;
+  --color-text: #e6edf3;
+  --color-page: #0d1117;
+  --color-bg: #161b22;
+  --color-bg-raised: #21262d;
+  --color-selected: #1c3352;
+  --color-header-bg: #010409;
+  --color-header-text: #e6edf3;
+  --color-header-accent: #3fb950;
+  --color-header-button-border: #3d444d;
+  --color-header-button-active: rgb(255 255 255 / 10%);
+  --color-warn-bg: #2d2208;
+  --color-warn-text: #e3b341;
+  --color-error-bg: #3c1618;
+  --color-error-text: #ffa198;
+  --color-info-text: #79c0ff;
+  --color-console-line: #21262d;
+  --color-backdrop: rgb(1 4 9 / 70%);
+  --checker-a: #30363d;
+  --checker-b: #21262d;
+
+  /* エディター（CodeMirror） */
+  --cm-bg: #0d1117;
+  --cm-text: #e6edf3;
+  --cm-cursor: #58a6ff;
+  --cm-selection: #1c2f4a;
+  --cm-active-line: #161b22;
+  --cm-gutter-bg: #0d1117;
+  --cm-gutter-text: #7d8590;
+  --cm-bracket: rgb(56 139 253 / 25%);
+  --cm-bracket-outline: #58a6ff;
+
+  /* 色分け */
+  --syn-keyword: #ff7b72;
+  --syn-tag: #7ee787;
+  --syn-attribute: #79c0ff;
+  --syn-string: #a5d6ff;
+  --syn-number: #79c0ff;
+  --syn-comment: #959da7;
+  --syn-property: #79c0ff;
+  --syn-function: #d2a8ff;
+  --syn-type: #ffa657;
+  --syn-variable: #ffa657;
+  --syn-punctuation: #c9d1d9;
+  --syn-meta: #959da7;
+  --syn-invalid: #ff7b72;
+
   --tap: 44px;
   --header-height: 52px;
   --font-ui:
@@ -20,11 +67,65 @@
   --font-code:
     ui-monospace, 'SF Mono', menlo, consolas, 'Noto Sans Mono CJK JP', monospace;
 
-  color: #1f2328;
+  color: var(--color-text);
   font-family: var(--font-ui);
   font-size: 16px;
+  color-scheme: dark;
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
+}
+
+:root[data-theme='light'] {
+  --color-primary: #1f5fa8;
+  --color-primary-button: #1f5fa8;
+  --color-primary-dark: #174a84;
+  --color-danger: #c62828;
+  --color-danger-button: #c62828;
+  --color-border: #d0d7de;
+  --color-muted: #57606a;
+  --color-text: #1f2328;
+  --color-page: #fff;
+  --color-bg: #f6f8fa;
+  --color-bg-raised: #fff;
+  --color-selected: #dbeafe;
+  --color-header-bg: #1f5fa8;
+  --color-header-text: #fff;
+  --color-header-accent: #b6e3ff;
+  --color-header-button-border: rgb(255 255 255 / 60%);
+  --color-header-button-active: rgb(255 255 255 / 15%);
+  --color-warn-bg: #fff8e1;
+  --color-warn-text: #7a4d00;
+  --color-error-bg: #fdecea;
+  --color-error-text: #a31515;
+  --color-info-text: #174a84;
+  --color-console-line: #eee;
+  --color-backdrop: rgb(0 0 0 / 35%);
+  --checker-a: #eee;
+  --checker-b: #fff;
+  --cm-bg: #fff;
+  --cm-text: #1f2328;
+  --cm-cursor: #1f2328;
+  --cm-selection: #dde9f8;
+  --cm-active-line: #f3f6f9;
+  --cm-gutter-bg: #f6f8fa;
+  --cm-gutter-text: #636c76;
+  --cm-bracket: rgb(31 95 168 / 15%);
+  --cm-bracket-outline: #1f5fa8;
+  --syn-keyword: #c01f2a;
+  --syn-tag: #116329;
+  --syn-attribute: #0550ae;
+  --syn-string: #0a3069;
+  --syn-number: #0550ae;
+  --syn-comment: #59636e;
+  --syn-property: #0550ae;
+  --syn-function: #7038c8;
+  --syn-type: #953800;
+  --syn-variable: #953800;
+  --syn-punctuation: #1f2328;
+  --syn-meta: #59636e;
+  --syn-invalid: #c01f2a;
+
+  color-scheme: light;
 }
 
 * {
@@ -44,7 +145,7 @@ body {
   overflow: hidden;
   padding: env(safe-area-inset-top) env(safe-area-inset-right) 0
     env(safe-area-inset-left);
-  background: #fff;
+  background: var(--color-page);
   -webkit-tap-highlight-color: transparent;
 }
 
@@ -61,7 +162,7 @@ button {
   padding: 0 14px;
   border: 1px solid var(--color-border);
   border-radius: 8px;
-  background: #fff;
+  background: var(--color-bg-raised);
   font-size: 15px;
   white-space: nowrap;
   cursor: pointer;
@@ -77,8 +178,8 @@ button {
 }
 
 .button-primary {
-  border-color: var(--color-primary);
-  background: var(--color-primary);
+  border-color: var(--color-primary-button);
+  background: var(--color-primary-button);
   color: #fff;
 }
 
@@ -87,8 +188,8 @@ button {
 }
 
 .button-danger {
-  border-color: var(--color-danger);
-  background: var(--color-danger);
+  border-color: var(--color-danger-button);
+  background: var(--color-danger-button);
   color: #fff;
 }
 
@@ -113,14 +214,22 @@ button {
   min-height: var(--header-height);
   padding: 4px 8px;
   border-bottom: 1px solid var(--color-border);
-  background: var(--color-primary);
-  color: #fff;
+  background: var(--color-header-bg);
+  color: var(--color-header-text);
 }
 
 .app-title {
   margin: 0 4px;
+  font-family: var(--font-code);
   font-size: 18px;
+  letter-spacing: -0.02em;
   white-space: nowrap;
+}
+
+.app-title::before {
+  margin-right: 6px;
+  color: var(--color-header-accent);
+  content: '</>';
 }
 
 .save-status {
@@ -146,13 +255,20 @@ button {
 }
 
 .header-actions .button {
-  border-color: rgb(255 255 255 / 60%);
+  border-color: var(--color-header-button-border);
   background: transparent;
-  color: #fff;
+  color: var(--color-header-text);
 }
 
 .header-actions .button:active {
-  background: rgb(255 255 255 / 15%);
+  background: var(--color-header-button-active);
+}
+
+.header-actions .theme-toggle {
+  min-width: var(--tap);
+  padding: 0;
+  font-size: 20px;
+  line-height: 1;
 }
 
 /* ------------------------------------------------------------------ タブ（狭い画面だけ） */
@@ -177,7 +293,7 @@ button {
 
 .tab[aria-pressed='true'] {
   border-bottom-color: var(--color-primary);
-  background: #fff;
+  background: var(--color-page);
   color: var(--color-primary);
 }
 
@@ -345,7 +461,7 @@ button {
   padding: 4px;
   overflow-x: auto;
   border-bottom: 1px solid var(--color-border);
-  background: #fff;
+  background: var(--color-page);
   scrollbar-width: thin;
 }
 
@@ -395,7 +511,11 @@ button {
 .binary-view img {
   max-width: 100%;
   border: 1px solid var(--color-border);
-  background: repeating-conic-gradient(#eee 0% 25%, #fff 0% 50%) 0 0 / 16px 16px;
+  background: repeating-conic-gradient(
+      var(--checker-a) 0% 25%,
+      var(--checker-b) 0% 50%
+    )
+    0 0 / 16px 16px;
 }
 
 /* ------------------------------------------------------------------ プレビュー */
@@ -414,12 +534,14 @@ button {
   height: 22px;
 }
 
+/* プレビュー（生徒のページ）はテーマの影響を受けない。ブラウザーのふつうの白い表示のまま */
 .preview-frame {
   flex: 1;
   width: 100%;
   min-height: 0;
   border: 0;
   background: #fff;
+  color-scheme: light;
 }
 
 .console {
@@ -428,7 +550,7 @@ button {
   flex-direction: column;
   max-height: 35%;
   border-top: 2px solid var(--color-border);
-  background: #fff;
+  background: var(--color-page);
 }
 
 .console-header {
@@ -482,23 +604,23 @@ button {
 
 .console-entry {
   padding: 6px 10px;
-  border-bottom: 1px solid #eee;
+  border-bottom: 1px solid var(--color-console-line);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
 
 .console-warn {
-  background: #fff8e1;
-  color: #7a4d00;
+  background: var(--color-warn-bg);
+  color: var(--color-warn-text);
 }
 
 .console-error {
-  background: #fdecea;
-  color: #a31515;
+  background: var(--color-error-bg);
+  color: var(--color-error-text);
 }
 
 .console-info {
-  color: var(--color-primary-dark);
+  color: var(--color-info-text);
 }
 
 /* ------------------------------------------------------------------ ダイアログ */
@@ -506,13 +628,15 @@ button {
 .dialog {
   width: min(92vw, 460px);
   padding: 0;
-  border: 0;
+  border: 1px solid var(--color-border);
   border-radius: 12px;
+  background: var(--color-bg-raised);
   box-shadow: 0 10px 40px rgb(0 0 0 / 30%);
+  color: var(--color-text);
 }
 
 .dialog::backdrop {
-  background: rgb(0 0 0 / 35%);
+  background: var(--color-backdrop);
 }
 
 .dialog-form {
@@ -539,6 +663,8 @@ button {
   padding: 0 10px;
   border: 1px solid var(--color-border);
   border-radius: 8px;
+  background: var(--color-page);
+  color: var(--color-text);
   font-family: var(--font-code);
   font-size: 18px;
 }

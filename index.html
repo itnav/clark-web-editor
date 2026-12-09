@@ -6,12 +6,22 @@
       name="viewport"
       content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content"
     />
-    <meta name="theme-color" content="#1f5fa8" />
+    <meta name="theme-color" content="#010409" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="Webエディター" />
     <meta name="referrer" content="no-referrer" />
     <title>Web エディター</title>
+    <script>
+      // 白（ライト）を選んでいた人に、黒い画面が一瞬出ないようにする（キーは src/core/theme.ts と同じ）
+      try {
+        if (localStorage.getItem('web-editor:theme') === 'light') {
+          document.documentElement.dataset.theme = 'light';
+        }
+      } catch {
+        // localStorage が使えなくても、黒のまま開く
+      }
+    </script>
     <link rel="manifest" href="./manifest.webmanifest" />
     <link rel="icon" href="./icon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
@@ -21,6 +31,15 @@
       <h1 class="app-title">Web エディター</h1>
       <span class="save-status" id="save-status" aria-live="polite"></span>
       <div class="header-actions">
+        <button
+          type="button"
+          class="button theme-toggle"
+          id="theme-toggle"
+          aria-label="白い画面（ライト）に切り替える"
+          title="白い画面（ライト）に切り替える"
+        >
+          ☀️
+        </button>
         <button type="button" class="button" id="export-zip">
           ZIP 書き出し
         </button>

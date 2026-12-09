@@ -22,6 +22,7 @@ import {
   type Project,
 } from '../core/project.ts';
 import { ProjectStorage } from '../core/storage.ts';
+import { loadTheme, otherTheme, saveTheme, type Theme } from '../core/theme.ts';
 import { exportZip, importZip, zipFileName } from '../core/zip.ts';
 import { askName, confirmAction } from './dialog.ts';
 import { CodeEditor } from './editor.ts';
@@ -110,6 +111,7 @@ export class App {
   private saveTimer: ReturnType<typeof setTimeout> | undefined;
   private selectedPath = '';
   private readonly storage = new ProjectStorage();
+  private theme: Theme = loadTheme();
 
   private readonly dom = {
     autoRefresh: element<HTMLInputElement>('auto-refresh'),
@@ -138,6 +140,7 @@ export class App {
    * 保存してあるものを読み込んで始める。
    */
   async start(): Promise<void> {
+    this.applyTheme();
     this.bindEvents();
     this.buildSymbolBar();
     try {
@@ -185,6 +188,29 @@ export class App {
     }
   }
 
+  // ---------------------------------------------------------------- テーマ（黒・白）
+
+  private applyTheme(): void {
+    document.documentElement.dataset.theme = this.theme;
+    const toLight = this.theme === 'dark';
+    const button = element<HTMLButtonElement>('theme-toggle');
+    const label = toLight
+      ? '白い画面（ライト）に切り替える'
+      : '黒い画面（ダーク）に切り替える';
+    button.textContent = toLight ? '☀️' : '🌙';
+    button.setAttribute('aria-label', label);
+    button.title = label;
+    document
+      .querySelector('meta[name="theme-color"]')
+      ?.setAttribute('content', toLight ? '#010409' : '#1f5fa8');
+  }
+
+  private toggleTheme(): void {
+    this.theme = otherTheme(this.theme);
+    saveTheme(this.theme);
+    this.applyTheme();
+  }
+
   private isNarrow(): boolean {
     return globalThis.matchMedia('(max-width: 999px)').matches;
   }
@@ -207,6 +233,7 @@ export class App {
     onTap(element('export-zip'), () => this.exportZip());
     onTap(element('import-zip'), () => this.dom.zipInput.click());
     onTap(element('reset'), () => this.resetProject());
+    onTap(element('theme-toggle'), () => this.toggleTheme());
     onTap(element('refresh'), () => this.refreshPreview());
     onTap(element('console-clear'), () => this.clearConsole());
     onTap(element('console-toggle'), () => {
