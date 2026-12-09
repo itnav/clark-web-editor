@@ -1,5 +1,5 @@
-import { fileURLToPath } from 'node:url';
 import { expect, test } from '@playwright/test';
+import { fileURLToPath } from 'node:url';
 
 /**
  * 予備の1ファイル版（dist-single/web-editor.html）を file:// で開いても、 Service Worker なしでフォルダとパスのプレビューが動くことを確かめる。
@@ -19,6 +19,9 @@ test('1ファイル版を file:// で開いても ./css/style.css が読み込�
   expect(fileURLToPath(SINGLE_FILE_URL)).toContain('dist-single');
   await page.goto(SINGLE_FILE_URL);
   await expect(page.locator('body')).toHaveAttribute('data-ready', 'true');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await page.locator('#theme-toggle').click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
 
   await page.locator('.tree-item[data-path=""]').click();
   await page.locator('#new-folder').click();
@@ -56,4 +59,5 @@ test('1ファイル版を file:// で開いても ./css/style.css が読み込�
   await expect(
     page.locator('.tree-item[data-path="css/style.css"]'),
   ).toBeVisible();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
 });
