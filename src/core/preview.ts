@@ -21,6 +21,30 @@ import { type Project } from './project.ts';
 export const MISSING_URL = 'about:invalid';
 
 /**
+ * プレビューに付ける Content-Security-Policy。 外部のサイト（画像・CSS・JS・フォントなど）からは読み込めないようにし、data:（エディター内のファイルを置き換えたもの）と、ページの中に書いたものだけを許す。
+ */
+export const PREVIEW_CSP = [
+  "default-src 'none'",
+  "script-src data: 'unsafe-inline' 'unsafe-eval'",
+  "style-src data: 'unsafe-inline'",
+  'img-src data: blob:',
+  'font-src data:',
+  'media-src data: blob:',
+  'connect-src data: blob:',
+  'frame-src data:',
+  'object-src data:',
+  'worker-src data: blob:',
+  "form-action 'none'",
+  "base-uri 'none'",
+].join('; ');
+
+/**
+ * 外部から読み込もうとしたときに、コンソールに出す文。
+ */
+export const EXTERNAL_BLOCKED_MESSAGE =
+  'このエディターでは外部のサイトから読み込めません。画像は「画像などを追加」でファイルとして入れてください';
+
+/**
  * プレビューに表示する警告。
  */
 export interface PreviewWarning {
@@ -286,9 +310,11 @@ export function buildPreviewDocument(
     );
   }
 
+  // いちばん最初に CSP、その次にコンソールの中継（読み込みが止められたことも知らせる）
   const runtime = document_.createElement('script');
   runtime.textContent = runtimeScript;
   document_.head.prepend(runtime);
+  document_.head.prepend(cspMeta(document_));
 
   const doctype = document_.doctype ? '<!DOCTYPE html>\n' : '';
   return {
@@ -310,5 +336,19 @@ function notFoundPage(path: string, runtimeScript: string): string {
     /[&<>"]/gu,
     (character) => `&#${character.codePointAt(0)};`,
   );
-  return `<!DOCTYPE html><html lang="ja"><head><meta charset="UTF-8"><script>${runtimeScript}</script></head><body style="font-family:sans-serif;padding:1rem"><h1>404 Not Found</h1><p>「${escaped}」というファイルはありません。</p></body></html>`;
+  return `<!DOCTYPE html><html lang="ja"><head><meta http-equiv="Content-Security-Policy" content="${PREVIEW_CSP}"><meta charset="UTF-8"><script>${runtimeScript}</script></head><body style="font-family:sans-serif;padding:1rem"><h1>404 Not Found</h1><p>「${escaped}」というファイルはありません。</p></body></html>`;
+}
+
+/**
+ * CSP の meta 要素を作る。
+ *
+ * @param   document_ - 組み立て中の文書
+ *
+ * @returns           meta 要素
+ */
+function cspMeta(document_: Document): HTMLMetaElement {
+  const meta = document_.createElement('meta');
+  meta.httpEquiv = 'Content-Security-Policy';
+  meta.content = PREVIEW_CSP;
+  return meta;
 }

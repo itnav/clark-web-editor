@@ -1,6 +1,12 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
-import { buildPreviewDocument, MISSING_URL } from './preview.ts';
+import { PREVIEW_RUNTIME } from './preview-runtime.ts';
+import {
+  buildPreviewDocument,
+  EXTERNAL_BLOCKED_MESSAGE,
+  MISSING_URL,
+  PREVIEW_CSP,
+} from './preview.ts';
 import { type Project } from './project.ts';
 
 /**
@@ -66,7 +72,9 @@ describe('buildPreviewDocument', () => {
     expect(decodeDataUrl(script?.getAttribute('src'))).toContain(
       'console.log(1 + 1);',
     );
-    expect(document_.head.firstElementChild?.textContent).toBe('/* runtime */');
+    expect(document_.head.querySelector('script')?.textContent).toBe(
+      '/* runtime */',
+    );
   });
 
   it('パスを間違えると読み込まれず、ヒントつきの警告が出る', () => {
@@ -195,5 +203,41 @@ describe('buildPreviewDocument', () => {
         parse(result.html).querySelector('script[src]')?.getAttribute('src'),
       ),
     ).toContain('こんにちは');
+  });
+});
+
+describe('外部のサイトからの読み込み（CSP）', () => {
+  it('いちばん最初に CSP を付け、外部を許さず data: だけ許す', () => {
+    const result = buildPreviewDocument(
+      project({
+        'index.html':
+          '<head><meta charset="UTF-8"><link rel="stylesheet" href="https://example.com/a.css"></head><body><img src="https://example.com/cat.png"></body>',
+      }),
+      'index.html',
+      'RUNTIME',
+    );
+    const head = parse(result.html).head;
+    const meta = head.firstElementChild;
+    expect(meta?.getAttribute('http-equiv')).toBe('Content-Security-Policy');
+    expect(meta?.getAttribute('content')).toBe(PREVIEW_CSP);
+    expect(meta?.nextElementSibling?.textContent).toBe('RUNTIME');
+    expect(PREVIEW_CSP).toContain("default-src 'none'");
+    expect(PREVIEW_CSP).toContain('img-src data: blob:');
+    expect(PREVIEW_CSP).not.toMatch(/https?:|\*/u);
+    // 外部の参照は、そのまま残して CSP で止める（コンソールにはランタイムが知らせる）
+    expect(result.html).toContain('https://example.com/cat.png');
+  });
+
+  it('404 のページにも付ける', () => {
+    const result = buildPreviewDocument(project({}), 'nothing.html', '');
+    expect(result.html).toContain(PREVIEW_CSP);
+  });
+
+  it('止めたことを知らせる文がランタイムに入っている', () => {
+    expect(PREVIEW_RUNTIME).toContain('securitypolicyviolation');
+    expect(PREVIEW_RUNTIME).toContain(EXTERNAL_BLOCKED_MESSAGE);
+    expect(EXTERNAL_BLOCKED_MESSAGE).toBe(
+      'このエディターでは外部のサイトから読み込めません。画像は「画像などを追加」でファイルとして入れてください',
+    );
   });
 });

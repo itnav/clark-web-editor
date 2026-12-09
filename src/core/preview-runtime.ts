@@ -1,14 +1,18 @@
+import { EXTERNAL_BLOCKED_MESSAGE } from './preview.ts';
+
 /**
  * プレビュー（sandbox の iframe）の中で最初に動くスクリプト。
  *
  * - console.log などとエラーを、親（エディター）のコンソール欄に送る
  * - リンク（`<a href="about.html">`）を押したら、親に「このページを開いて」と伝える
+ * - 外部のサイトから読み込もうとして止められたら（CSP）、そのことをコンソール欄に出す
  *
  * iframe の中は別の世界なので、バンドルされたコードを直接は使えない。そのため文字列で持つ。 親へは postMessage だけで伝え、外部への通信はしない。
  */
 export const PREVIEW_RUNTIME = String.raw`(function () {
   'use strict';
   var KEY = '__webEditorPreview';
+  var BLOCKED_MESSAGE = ${JSON.stringify(EXTERNAL_BLOCKED_MESSAGE)};
   function send(message) {
     message[KEY] = true;
     try { parent.postMessage(message, '*'); } catch (_) {}
@@ -51,6 +55,14 @@ export const PREVIEW_RUNTIME = String.raw`(function () {
     var where = scriptName(event.filename);
     var location = where ? where + (event.lineno ? ' の ' + event.lineno + ' 行目' : '') : '';
     send({ type: 'console', level: 'error', text: (event.message || 'エラー') + (location ? '（' + location + '）' : '') });
+  });
+  var reported = {};
+  document.addEventListener('securitypolicyviolation', function (event) {
+    var uri = String(event.blockedURI || '');
+    // 見つからないファイルの印（about:invalid）や、ページの中の書き方の問題は知らせない
+    if (!/^(https?|wss?):/i.test(uri) || reported[uri]) return;
+    reported[uri] = true;
+    send({ type: 'console', level: 'error', text: BLOCKED_MESSAGE + '（' + uri + '）' });
   });
   window.addEventListener('unhandledrejection', function (event) {
     send({ type: 'console', level: 'error', text: 'Promise のエラー: ' + format(event.reason) });
