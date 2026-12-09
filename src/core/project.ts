@@ -225,26 +225,29 @@ export function writeFile(
 }
 
 /**
- * ファイルかフォルダの名前を変える。フォルダなら中身ごと移る。
+ * パスの付け替え（名前変更・移動）の結果。
+ */
+export interface Relocation {
+  /**
+   * 移ったファイルのパスの対応（古い → 新しい）
+   */
+  moved: Map<string, string>;
+  /**
+   * 新しいパス
+   */
+  newPath: string;
+}
+
+/**
+ * ファイルかフォルダ（中身ごと）を newPath に付け替える。調べるのは呼ぶ側。
  *
  * @param   project - プロジェクト
  * @param   path    - 今のパス
- * @param   newName - 新しい名前
+ * @param   newPath - 新しいパス
  *
- * @returns         新しいパスと、移ったパスの対応（古い → 新しい）
+ * @returns         付け替えの結果
  */
-export function rename(
-  project: Project,
-  path: string,
-  newName: string,
-): { moved: Map<string, string>; newPath: string } {
-  if (!exists(project, path)) {
-    throw new ProjectError(`「${path}」が見つかりません。`);
-  }
-  if (basename(path) === newName) {
-    return { moved: new Map(), newPath: path };
-  }
-  const newPath = assertCanCreate(project, dirname(path), newName);
+function relocate(project: Project, path: string, newPath: string): Relocation {
   const moved = new Map<string, string>();
   const move = (oldPath: string): string =>
     newPath + oldPath.slice(path.length);
@@ -270,6 +273,101 @@ export function rename(
     }
   }
   return { moved, newPath };
+}
+
+/**
+ * ファイルかフォルダの名前を変える。フォルダなら中身ごと移る。
+ *
+ * @param   project - プロジェクト
+ * @param   path    - 今のパス
+ * @param   newName - 新しい名前
+ *
+ * @returns         新しいパスと、移ったパスの対応（古い → 新しい）
+ */
+export function rename(
+  project: Project,
+  path: string,
+  newName: string,
+): Relocation {
+  if (!exists(project, path)) {
+    throw new ProjectError(`「${path}」が見つかりません。`);
+  }
+  if (basename(path) === newName) {
+    return { moved: new Map(), newPath: path };
+  }
+  const newPath = assertCanCreate(project, dirname(path), newName);
+  return relocate(project, path, newPath);
+}
+
+/**
+ * フォルダの表示名（ルートは「いちばん上のフォルダ」）。
+ *
+ * @param   folder - フォルダのパス
+ *
+ * @returns        表示名
+ */
+export function folderLabel(folder: string): string {
+  return folder === '' ? 'いちばん上のフォルダ' : `「${folder}」フォルダ`;
+}
+
+/**
+ * ファイルかフォルダを、別のフォルダへ移せるか調べる。
+ *
+ * @param   project - プロジェクト
+ * @param   path    - 移すもののパス
+ * @param   folder  - 移動先のフォルダ（ルートは `''`）
+ *
+ * @returns         移せなければ理由（日本語）、移せれば null（今と同じ場所でも null）
+ */
+export function moveProblem(
+  project: Project,
+  path: string,
+  folder: string,
+): string | null {
+  if (path === '' || !exists(project, path)) {
+    return `「${path}」が見つかりません。`;
+  }
+  if (folder !== '' && !project.folders.has(folder)) {
+    return `フォルダ「${folder}」が見つかりません。`;
+  }
+  if (dirname(path) === folder) {
+    return null;
+  }
+  const isFolder = project.folders.has(path);
+  if (isFolder && (folder === path || isInside(folder, path))) {
+    return folder === path
+      ? `フォルダ「${path}」を、そのフォルダ自身の中には移動できません。`
+      : `フォルダ「${path}」を、その中にある「${folder}」には移動できません。`;
+  }
+  const newPath = joinPath(folder, basename(path));
+  if (exists(project, newPath)) {
+    return `${folderLabel(folder)}には、同じ名前の「${basename(path)}」がもうあります。先にどちらかの名前を変えてください。`;
+  }
+  return null;
+}
+
+/**
+ * ファイルかフォルダ（中身ごと）を、別のフォルダへ移す。 中に書かれたパス（`./css/style.css` など）は書き換えない（生徒が自分で直す）。
+ *
+ * @param   project - プロジェクト
+ * @param   path    - 移すもののパス
+ * @param   folder  - 移動先のフォルダ（ルートは `''`）
+ *
+ * @returns         新しいパスと、移ったパスの対応（古い → 新しい）。今と同じ場所なら moved は空
+ */
+export function move(
+  project: Project,
+  path: string,
+  folder: string,
+): Relocation {
+  const problem = moveProblem(project, path, folder);
+  if (problem) {
+    throw new ProjectError(problem);
+  }
+  if (dirname(path) === folder) {
+    return { moved: new Map(), newPath: path };
+  }
+  return relocate(project, path, joinPath(folder, basename(path)));
 }
 
 /**

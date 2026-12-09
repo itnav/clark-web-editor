@@ -3,12 +3,16 @@ import {
   createDefaultProject,
   createFile,
   createFolder,
+  folderLabel,
   listTree,
+  move,
+  moveProblem,
   ProjectError,
   remove,
   rename,
   validateName,
   writeFile,
+  type Project,
 } from './project.ts';
 
 /**
@@ -132,5 +136,114 @@ describe('ファイル操作', () => {
       '0:script.js',
       '0:style.css',
     ]);
+  });
+});
+
+/**
+ * css フォルダ・images フォルダのあるプロジェクト。
+ */
+function sample(): Project {
+  const project = createDefaultProject();
+  createFolder(project, '', 'css');
+  createFolder(project, '', 'images');
+  createFolder(project, 'images', 'icons');
+  writeFile(project, 'images/icons/cat.png', new Uint8Array([1, 2, 3]));
+  return project;
+}
+
+describe('移動', () => {
+  it('ファイルをフォルダへ移す。中身はそのまま、パスは書き換えない', () => {
+    const project = sample();
+    const result = move(project, 'style.css', 'css');
+    expect(result.newPath).toBe('css/style.css');
+    expect([...result.moved]).toEqual([['style.css', 'css/style.css']]);
+    expect(project.files.has('style.css')).toBe(false);
+    expect(project.files.get('css/style.css')).toContain('CSS');
+    expect(project.files.get('index.html')).toContain('href="style.css"');
+  });
+
+  it('いちばん上のフォルダへ戻せる', () => {
+    const project = sample();
+    move(project, 'style.css', 'css');
+    expect(move(project, 'css/style.css', '').newPath).toBe('style.css');
+    expect(project.files.has('style.css')).toBe(true);
+  });
+
+  it('フォルダは中身ごと移る（空のフォルダも残る）', () => {
+    const project = sample();
+    createFolder(project, 'images', 'empty');
+    const result = move(project, 'images', 'css');
+    expect(result.newPath).toBe('css/images');
+    expect([...result.moved]).toEqual([
+      ['images/icons/cat.png', 'css/images/icons/cat.png'],
+    ]);
+    expect([...project.folders].toSorted()).toEqual([
+      'css',
+      'css/images',
+      'css/images/empty',
+      'css/images/icons',
+    ]);
+  });
+
+  it('今と同じ場所なら何もしない', () => {
+    const project = sample();
+    const result = move(project, 'images/icons', 'images');
+    expect(result.newPath).toBe('images/icons');
+    expect(result.moved.size).toBe(0);
+    expect(moveProblem(project, 'images/icons', 'images')).toBeNull();
+  });
+
+  it('移動先に同じ名前があれば止める', () => {
+    const project = sample();
+    createFile(project, 'css', 'style.css', 'a');
+    expect(() => move(project, 'style.css', 'css')).toThrow(
+      '「css」フォルダには、同じ名前の「style.css」がもうあります。',
+    );
+    expect(project.files.get('style.css')).toContain('CSS');
+    expect(project.files.get('css/style.css')).toBe('a');
+  });
+
+  it('同じ名前のフォルダがあっても止める', () => {
+    const project = sample();
+    createFolder(project, 'css', 'images');
+    expect(moveProblem(project, 'images', 'css')).toContain(
+      '同じ名前の「images」がもうあります',
+    );
+  });
+
+  it('自分の中・自分の子孫フォルダへは移せない', () => {
+    const project = sample();
+    expect(() => move(project, 'images', 'images')).toThrow(ProjectError);
+    expect(moveProblem(project, 'images', 'images')).toBe(
+      'フォルダ「images」を、そのフォルダ自身の中には移動できません。',
+    );
+    expect(moveProblem(project, 'images', 'images/icons')).toBe(
+      'フォルダ「images」を、その中にある「images/icons」には移動できません。',
+    );
+    expect(project.files.has('images/icons/cat.png')).toBe(true);
+  });
+
+  it('名前の一部が同じだけのフォルダ（images2）へは移せる', () => {
+    const project = sample();
+    createFolder(project, '', 'images2');
+    expect(move(project, 'images', 'images2').newPath).toBe('images2/images');
+  });
+
+  it('ないもの・ないフォルダは止める', () => {
+    const project = sample();
+    expect(moveProblem(project, 'nothing.css', 'css')).toContain(
+      '見つかりません',
+    );
+    expect(moveProblem(project, 'style.css', 'nothing')).toContain(
+      '見つかりません',
+    );
+    expect(moveProblem(project, 'style.css', 'index.html')).toContain(
+      '見つかりません',
+    );
+  });
+
+  it('いちばん上のフォルダの表示名', () => {
+    expect(folderLabel('')).toBe('いちばん上のフォルダ');
+    expect(folderLabel('css')).toBe('「css」フォルダ');
   });
 });
