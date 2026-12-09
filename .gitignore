@@ -1,0 +1,18 @@
+# 依存パッケージ
+node_modules/
+
+# ビルドの成果物
+dist/
+dist-single/
+
+# テストの出力・キャッシュ
+.cache/
+*.tsbuildinfo
+
+# ローカルの設定・秘密
+*.env
+*.local.*
+
+# OS
+.DS_Store
+Thumbs.db

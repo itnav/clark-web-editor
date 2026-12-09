@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content"
+    />
+    <meta name="theme-color" content="#1f5fa8" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Webエディター" />
+    <meta name="referrer" content="no-referrer" />
+    <title>Web エディター</title>
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="icon" href="./icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
+  </head>
+  <body data-tab="editor">
+    <header class="app-header">
+      <h1 class="app-title">Web エディター</h1>
+      <span class="save-status" id="save-status" aria-live="polite"></span>
+      <div class="header-actions">
+        <button type="button" class="button" id="export-zip">
+          ZIP 書き出し
+        </button>
+        <button type="button" class="button" id="import-zip">
+          ZIP 読み込み
+        </button>
+        <button type="button" class="button" id="reset">最初から</button>
+      </div>
+    </header>
+
+    <nav class="tabs" aria-label="画面の切り替え">
+      <button type="button" class="tab" data-tab-button="files">
+        📁 ファイル
+      </button>
+      <button type="button" class="tab" data-tab-button="editor">
+        ✏️ エディター
+      </button>
+      <button type="button" class="tab" data-tab-button="preview">
+        ▶ プレビュー
+      </button>
+    </nav>
+
+    <main class="panes">
+      <section class="pane pane-files" aria-label="ファイル">
+        <div class="pane-header">
+          <span class="pane-title">ファイル</span>
+        </div>
+        <div class="file-actions">
+          <button type="button" class="button" id="new-file">
+            ＋ ファイル
+          </button>
+          <button type="button" class="button" id="new-folder">
+            ＋ フォルダ
+          </button>
+          <button type="button" class="button" id="upload">
+            画像などを追加
+          </button>
+        </div>
+        <p class="target-folder" id="target-folder"></p>
+        <ul class="tree" id="tree" role="tree"></ul>
+        <div class="selected-actions">
+          <button type="button" class="button" id="rename">名前を変える</button>
+          <button
+            type="button"
+            class="button button-danger-outline"
+            id="delete"
+          >
+            削除
+          </button>
+        </div>
+      </section>
+
+      <section class="pane pane-editor" aria-label="エディター">
+        <div class="pane-header">
+          <span class="pane-title" id="editor-path">
+            ファイルを選んでください
+          </span>
+        </div>
+        <div class="symbol-bar" id="symbol-bar" aria-label="記号の入力"></div>
+        <div class="editor-host" id="editor-host"></div>
+        <div class="binary-view" id="binary-view" hidden></div>
+      </section>
+
+      <section class="pane pane-preview" aria-label="プレビュー">
+        <div class="pane-header">
+          <span class="pane-title" id="preview-label">プレビュー</span>
+          <label class="auto-refresh">
+            <input type="checkbox" id="auto-refresh" checked />
+            自動更新
+          </label>
+          <button type="button" class="button button-primary" id="refresh">
+            更新
+          </button>
+        </div>
+        <iframe
+          id="preview"
+          class="preview-frame"
+          title="プレビュー"
+          sandbox="allow-scripts allow-modals"
+        ></iframe>
+        <section
+          class="console"
+          id="console"
+          data-open="true"
+          aria-label="コンソール"
+        >
+          <div class="console-header">
+            <button type="button" class="console-toggle" id="console-toggle">
+              コンソール
+              <span class="console-count" id="console-count"></span>
+            </button>
+            <button
+              type="button"
+              class="button button-small"
+              id="console-clear"
+            >
+              クリア
+            </button>
+          </div>
+          <ol class="console-list" id="console-list"></ol>
+        </section>
+      </section>
+    </main>
+
+    <input type="file" id="zip-input" accept=".zip,application/zip" hidden />
+    <input type="file" id="upload-input" multiple hidden />
+    <script type="module" src="./src/main.ts"></script>
+  </body>
+</html>
