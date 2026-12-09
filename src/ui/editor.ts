@@ -1,14 +1,17 @@
 import {
+  acceptCompletion,
   autocompletion,
   closeBrackets,
   closeBracketsKeymap,
   completionKeymap,
+  completionStatus,
 } from '@codemirror/autocomplete';
 import {
   defaultKeymap,
   history,
   historyKeymap,
-  indentWithTab,
+  indentLess,
+  indentMore,
 } from '@codemirror/commands';
 import { css } from '@codemirror/lang-css';
 import { html } from '@codemirror/lang-html';
@@ -20,7 +23,17 @@ import {
   indentUnit,
   syntaxHighlighting,
 } from '@codemirror/language';
-import { EditorState, type Extension } from '@codemirror/state';
+import {
+  highlightSelectionMatches,
+  search,
+  searchKeymap,
+} from '@codemirror/search';
+import {
+  EditorState,
+  type Extension,
+  Facet,
+  type StateCommand,
+} from '@codemirror/state';
 import {
   drawSelection,
   EditorView,
@@ -29,6 +42,11 @@ import {
   keymap,
   lineNumbers,
 } from '@codemirror/view';
+import {
+  emmetConfig,
+  EmmetKnownSyntax,
+  expandAbbreviation,
+} from '@emmetio/codemirror6-plugin';
 import { tags as t } from '@lezer/highlight';
 import { extname } from '../core/path.ts';
 
@@ -81,6 +99,91 @@ const editorTheme = EditorView.theme({
     color: '#fff',
   },
 });
+
+/**
+ * 検索・置換パネルなどの日本語の表示。
+ */
+const japanesePhrases = EditorState.phrases.of({
+  Find: '検索',
+  Replace: '置換',
+  next: '次へ',
+  previous: '前へ',
+  all: 'すべて選ぶ',
+  'match case': '大文字と小文字を区別',
+  regexp: '正規表現',
+  'by word': '単語単位',
+  replace: '置換',
+  'replace all': 'すべて置換',
+  close: '閉じる',
+  'current match': '今の一致',
+  'on line': '行目',
+  'replaced $ matches': '$ か所を置換しました',
+  'replaced match on line $': '$ 行目を置換しました',
+  'Go to line': '行へ移動',
+  go: '移動',
+  Completions: '入力の候補',
+  'Control character': '制御文字',
+  'folded code': '折りたたんだコード',
+  unfold: '開く',
+  to: '〜',
+});
+
+/**
+ * Emmet の共通設定。`!` のひな形を日本語のページ（lang="ja"）にする。
+ */
+const EMMET_GLOBAL = { markup: { variables: { lang: 'ja' } } };
+
+/**
+ * Emmet を使うファイルか（HTML・CSS だけ true）。
+ */
+const emmetEnabledFacet = Facet.define<boolean, boolean>({
+  combine: (values) => values.some(Boolean),
+});
+
+/**
+ * カーソルの位置に字下げ（スペース2つ）を入れる。範囲を選んでいたら、その行をまとめて字下げする。
+ *
+ * @param   target          - エディターの状態と dispatch
+ * @param   target.state    - 状態
+ * @param   target.dispatch - 変更を反映する関数
+ *
+ * @returns                 いつも true
+ */
+const insertIndent: StateCommand = ({ state, dispatch }) => {
+  if (state.selection.ranges.some((range) => !range.empty)) {
+    return indentMore({ state, dispatch });
+  }
+  dispatch(
+    state.update(state.replaceSelection(state.facet(indentUnit)), {
+      scrollIntoView: true,
+      userEvent: 'input.indent',
+    }),
+  );
+  return true;
+};
+
+/**
+ * Tab の動き（VS Code と同じ）：入力の候補が出ていれば決める → Emmet の省略記法なら展開 → どちらでもなければ字下げ。
+ *
+ * @param   view - エディター
+ *
+ * @returns      いつも true（フォーカスを外に移さない）
+ */
+export function tabCommand(view: EditorView): boolean {
+  if (completionStatus(view.state) === 'active' && acceptCompletion(view)) {
+    return true;
+  }
+  const emmetEnabled = view.state.facet(emmetEnabledFacet);
+  if (
+    emmetEnabled &&
+    view.state.selection.ranges.length === 1 &&
+    view.state.selection.main.empty &&
+    expandAbbreviation(view)
+  ) {
+    return true;
+  }
+  return insertIndent(view);
+}
 
 /**
  * 色分け。どちらのテーマでも背景との差（コントラスト）が 4.5:1 以上になる色を style.css に置いている。
@@ -258,22 +361,41 @@ export class CodeEditor {
   }
 
   /**
-   * カーソルの位置に文字を入れる（記号バー用）。
+   * カーソルの位置に文字を入れる（記号バー用）。 キーボードで打ったときと同じく、かっこ・引用符を閉じる、閉じタグを入れる、なども働く。
    *
-   * @param text - 入れる文字。`\t` なら字下げ
+   * @param text - 入れる文字
    */
   insert(text: string): void {
     if (this.currentPath === null) {
       return;
     }
-    const { state } = this.view;
-    const insertText = text === '\t' ? state.facet(indentUnit) : text;
-    this.view.dispatch(
-      state.update(state.replaceSelection(insertText), {
+    const { view } = this;
+    const { state } = view;
+    const { from, to } = state.selection.main;
+    const plain = () =>
+      state.update(state.replaceSelection(text), {
         scrollIntoView: true,
         userEvent: 'input.type',
-      }),
-    );
+      });
+    const handled =
+      state.selection.ranges.length === 1 &&
+      state
+        .facet(EditorView.inputHandler)
+        .some((handler) => handler(view, from, to, text, plain));
+    if (!handled) {
+      view.dispatch(plain());
+    }
+    view.focus();
+  }
+
+  /**
+   * Tab と同じ動き（記号バー用）。Emmet の省略記法なら展開し、できなければ字下げ。
+   */
+  tab(): void {
+    if (this.currentPath === null) {
+      return;
+    }
+    tabCommand(this.view);
     this.view.focus();
   }
 }
@@ -291,12 +413,26 @@ function extensionsFor(path: string): Extension[] {
   switch (extension) {
     case 'html':
     case 'htm': {
-      language.push(html());
+      language.push(
+        html(),
+        emmetEnabledFacet.of(true),
+        emmetConfig.of({
+          config: EMMET_GLOBAL,
+          syntax: EmmetKnownSyntax.html,
+        }),
+      );
 
       break;
     }
     case 'css': {
-      language.push(css());
+      language.push(
+        css(),
+        emmetEnabledFacet.of(true),
+        emmetConfig.of({
+          config: EMMET_GLOBAL,
+          syntax: EmmetKnownSyntax.css,
+        }),
+      );
 
       break;
     }
@@ -323,12 +459,16 @@ function extensionsFor(path: string): Extension[] {
     bracketMatching(),
     closeBrackets(),
     autocompletion({ icons: false }),
+    search({ top: true }),
+    highlightSelectionMatches(),
+    japanesePhrases,
     keymap.of([
+      { key: 'Tab', run: tabCommand, shift: indentLess },
       ...closeBracketsKeymap,
       ...defaultKeymap,
+      ...searchKeymap,
       ...historyKeymap,
       ...completionKeymap,
-      indentWithTab,
     ]),
     EditorView.lineWrapping,
     EditorView.contentAttributes.of({
